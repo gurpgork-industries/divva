@@ -95,6 +95,14 @@ private func select(_ top: Int, _ left: Int, _ bottom: Int, _ right: Int) -> Gri
         #expect(ScreenGeometry.screenIndex(for: primary, in: []) == nil)
     }
 
+    @Test func centersFixedSizeWindows() {
+        let area = CGRect(x: -800, y: 100, width: 800, height: 600)
+        #expect(ScreenGeometry.center(CGSize(width: 300, height: 200), in: area)
+            == CGRect(x: -550, y: 300, width: 300, height: 200))
+        // Larger than the area: overhangs evenly, and `nudge` then keeps it on the display.
+        #expect(ScreenGeometry.center(CGSize(width: 1000, height: 200), in: area).minX == -900)
+    }
+
     @Test func nudgesOversizedWindowsBackOnScreen() {
         let tooFarRight = CGRect(x: 1200, y: -50, width: 500, height: 300)
         #expect(ScreenGeometry.nudge(tooFarRight, into: primary) == CGRect(x: 940, y: 0, width: 500, height: 300))

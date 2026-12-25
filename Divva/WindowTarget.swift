@@ -65,14 +65,19 @@ struct WindowTarget {
         if wasEnhanced { AXUIElementSetAttributeValue(application, enhanced as CFString, kCFBooleanFalse) }
         defer { if wasEnhanced { AXUIElementSetAttributeValue(application, enhanced as CFString, kCFBooleanTrue) } }
 
-        let goal = ScreenGeometry.flip(frame, primaryHeight: Self.primaryHeight)
         let resizable = window.isSettable(kAXSizeAttribute)
+        if !resizable, let size = self.frame?.size {
+            let centered = ScreenGeometry.nudge(ScreenGeometry.center(size, in: frame), into: visibleFrame)
+            return try check(window.set(ScreenGeometry.flip(centered, primaryHeight: Self.primaryHeight).origin))
+        }
+
+        let goal = ScreenGeometry.flip(frame, primaryHeight: Self.primaryHeight)
         // Apps limit the size to the display the window is on, so size it again after it has moved.
         if resizable { window.set(goal.size) }
         try check(window.set(goal.origin))
         if resizable { try check(window.set(goal.size)) }
 
-        // Windows with a fixed or minimum size can end up larger than asked and hang off the display.
+        // Windows with a minimum size can end up larger than asked and hang off the display.
         if let actual = self.frame, actual.width > frame.width + 1 || actual.height > frame.height + 1 {
             let nudged = ScreenGeometry.nudge(actual, into: visibleFrame)
             if nudged != actual {
