@@ -7,6 +7,7 @@ final class GridController {
     var openSettings: () -> Void = {}
 
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Divva", category: "grid")
+    private static let optionKeyCodes: Set<UInt16> = [58, 61]
     private let store: PreferencesStore
     private let preview = PreviewWindow()
     private var panels: [GridPanel] = []
@@ -71,6 +72,7 @@ final class GridController {
         }
         if move(target, to: region.selection, in: region.grid, on: screens[index]) {
             lastApplied = target.frame.map { (id, $0) }
+            if !preferences.keepPanelOpen { hide() }
         }
     }
 
@@ -182,7 +184,8 @@ final class GridController {
     private func handle(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if event.type == .flagsChanged {
-            if flags == .option {
+            // The key code check ignores other modifiers being released while ⌥ is held.
+            if flags == .option, Self.optionKeyCodes.contains(event.keyCode) {
                 isSubdivided.toggle()
                 panels.forEach { $0.gridView.grid = grid }
             }
@@ -197,12 +200,11 @@ final class GridController {
         }
         if let region = preferences.regions.first(where: { $0.combo == combo }) {
             applyRegion(id: region.id)
-            if !preferences.keepPanelOpen { hide() }
             return true
         }
         if flags.subtracting(.shift) == .command {
             let columns = flags.contains(.shift)
-            switch event.charactersIgnoringModifiers {
+            switch event.characters(byApplyingModifiers: []) {
             case "=", "+": resizeGrid(by: 1, columns: columns)
             case "-", "_": resizeGrid(by: -1, columns: columns)
             case ",":

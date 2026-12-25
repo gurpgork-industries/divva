@@ -8,13 +8,17 @@ final class SettingsWindowController: NSWindowController {
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.collectionBehavior = .moveToActiveSpace
-        window.center()
         super.init(window: window)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
     func show() {
+        if let window, !window.isVisible {
+            // SwiftUI sizes the window during layout, and centring needs that size.
+            window.layoutIfNeeded()
+            window.center()
+        }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }

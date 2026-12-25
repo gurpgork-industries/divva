@@ -4,7 +4,7 @@ import DivvaCore
 /// The cell grid, used by both the panel and the saved region editor.
 final class GridView: NSView {
     var grid: GridSize { didSet { if grid != oldValue { refresh() } } }
-    /// Shown when nothing is being hovered or dragged.
+    /// Shown whenever no drag is in progress, instead of the hovered cell.
     var restingSelection: GridSelection? { didSet { needsDisplay = true } }
     var onPreview: (GridSelection?) -> Void = { _ in }
     var onCommit: (GridSelection) -> Void = { _ in }
@@ -80,15 +80,15 @@ final class GridView: NSView {
         ignoresDragUntilMouseUp = false
         guard anchor != nil else { return }
         track(event)
-        let selection = liveSelection
+        // Commit before clearing the drag, or the preview shrinks to one cell while the window resizes.
+        if let liveSelection { onCommit(liveSelection) }
         anchor = nil
         if !bounds.contains(convert(event.locationInWindow, from: nil)) { pointer = nil }
         refresh()
-        if let selection { onCommit(selection) }
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let selection = liveSelection ?? restingSelection
+        let selection = anchor == nil ? restingSelection ?? liveSelection : liveSelection
         let width = bounds.width / CGFloat(grid.columns)
         let height = bounds.height / CGFloat(grid.rows)
         let inset: CGFloat = min(width, height) > 16 ? 1.5 : 0.75
