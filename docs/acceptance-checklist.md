@@ -17,8 +17,8 @@ Quit one app before testing the other, because both use ⌘⇧Space.
 - [ ] Clicking another app closes the grid. **(assumed)**
 
 ## Saved regions
-- [ ] A local shortcut works only while the grid is open, and may be a single key.
-- [ ] A global shortcut works in any app and must include a modifier or be a function key.
+- [x] A local shortcut works only while the grid is open, and may be a single key.
+- [x] A global shortcut works in any app and must include a modifier or be a function key.
 - [ ] A shortcut keeps the window on its current display. With cycling on, repeating it moves to the next one.
 
 ## Windows
