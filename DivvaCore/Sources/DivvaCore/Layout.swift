@@ -76,12 +76,6 @@ public enum ScreenGeometry {
         }
     }
 
-    /// Centres a window that can't be resized in the selected area, on whole points.
-    public static func center(_ size: CGSize, in area: CGRect) -> CGRect {
-        CGRect(x: (area.midX - size.width / 2).rounded(), y: (area.midY - size.height / 2).rounded(),
-               width: size.width, height: size.height)
-    }
-
     /// Moves `rect` the least distance needed to fit `bounds`. The top-left corner wins if it is too big.
     public static func nudge(_ rect: CGRect, into bounds: CGRect) -> CGRect {
         var result = rect

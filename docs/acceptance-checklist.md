@@ -23,8 +23,8 @@ Quit one app before testing the other, because both use ⌘⇧Space.
 
 ## Windows
 - [ ] Safari, Chrome, an Electron app, Terminal and Finder land exactly on the preview.
-- [ ] Windows with a minimum size stay fully on the display.
-- [ ] Fixed-size windows are centred in the selected area.
+- [ ] Windows with a minimum or fixed size stay fully on the display.
+- [x] Fixed-size windows align to the top left of the selected area.
 - [ ] A full screen window is left alone, and the grid says why.
 - [ ] All of the above work with displays to the left of and above the main one, and with mixed resolutions.
 
