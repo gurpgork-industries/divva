@@ -1,6 +1,8 @@
 name: CI
 on:
-  pull_request:
+  # Not pull_request: only people with write access can push, so forks can't start this.
+  push:
+    branches: ["**"]
   workflow_dispatch:
 
 permissions:
@@ -17,6 +19,8 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: swift test --package-path DivvaCore
       - run: xcodebuild -project Divva.xcodeproj -scheme Divva -configuration Release -derivedDataPath build build
