@@ -38,7 +38,10 @@ Run the tests with `swift test --package-path DivvaCore`.
 
 ## Release
 
-Pushing a tag such as `v1.0.0` builds, signs, notarizes and publishes a GitHub release. It needs these repository secrets:
+Pushing a tag such as `v1.0.0` builds, signs, notarizes and publishes a GitHub release.
+Running the Release workflow by hand on a branch does the same, but saves the app as a workflow artifact instead of publishing it.
+
+Both need these repository secrets:
 
 | Secret | Value |
 |---|---|

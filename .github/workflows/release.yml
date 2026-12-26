@@ -2,6 +2,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -16,10 +17,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the tag
+      - name: Choose the version
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tags must look like v1.2.3"; exit 1; }
-          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tags must look like v1.2.3"; exit 1; }
+            version="${TAG#v}"
+          else
+            version=$(awk '$1 == "MARKETING_VERSION" { print $3 }' Config/Divva.xcconfig)
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - run: swift test --package-path DivvaCore
 
@@ -66,12 +72,25 @@ jobs:
           xcrun stapler staple dist/Divva.app
           spctl --assess --type execute --verbose dist/Divva.app
 
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Package
         run: |
           ditto -c -k --keepParent dist/Divva.app "dist/Divva-$VERSION.zip"
           (cd dist && shasum -a 256 "Divva-$VERSION.zip" > "Divva-$VERSION.zip.sha256")
+
+      - name: Save the test build
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Divva-test-build
+          path: dist/Divva-*.zip*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           gh release create "$TAG" "dist/Divva-$VERSION.zip" "dist/Divva-$VERSION.zip.sha256" --verify-tag --generate-notes
 
       - name: Remove the signing keychain
