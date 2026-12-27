@@ -35,7 +35,7 @@ public struct KeyCombo: Codable, Hashable, Sendable {
     }
 }
 
-public struct Region: Codable, Equatable, Identifiable, Sendable {
+public struct Preset: Codable, Equatable, Identifiable, Sendable {
     public var id: UUID
     public var name: String
     public var combo: KeyCombo?
@@ -58,7 +58,7 @@ public enum ShortcutProblem: Equatable, Sendable {
     case needsModifier
     case reserved
     case usedByGridHotkey
-    case usedByRegion(String)
+    case usedByPreset(String)
 }
 
 public struct Preferences: Codable, Equatable, Sendable {
@@ -66,14 +66,16 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var hotkey: KeyCombo? = KeyCombo(keyCode: 49, modifiers: [.command, .shift])
     public var showMenuBarIcon = true
     public var keepPanelOpen = false
-    public var cycleScreens = false
+    public static let previewOpacityRange = 0.1...1.0
+
     public var showPreview = true
+    public var previewOpacity = 0.25
     public var marginsEnabled = false
     public var margins = Margins()
-    public var defaultGrid = GridSize(rows: 10, columns: 8)
-    public var resetGridOnOpen = true
-    public var lastGrid = GridSize(rows: 10, columns: 8)
-    public var regions: [Region] = []
+    public var grid = GridSize(rows: 10, columns: 8)
+    /// Stops the grid from being changed with the keyboard while it is open.
+    public var fixedGrid = false
+    public var presets: [Preset] = []
 
     public init() {}
 
@@ -87,24 +89,24 @@ public struct Preferences: Codable, Equatable, Sendable {
         }
         showMenuBarIcon = try values.decodeIfPresent(Bool.self, forKey: .showMenuBarIcon) ?? showMenuBarIcon
         keepPanelOpen = try values.decodeIfPresent(Bool.self, forKey: .keepPanelOpen) ?? keepPanelOpen
-        cycleScreens = try values.decodeIfPresent(Bool.self, forKey: .cycleScreens) ?? cycleScreens
         showPreview = try values.decodeIfPresent(Bool.self, forKey: .showPreview) ?? showPreview
+        previewOpacity = (try values.decodeIfPresent(Double.self, forKey: .previewOpacity) ?? previewOpacity)
+            .clamped(to: Self.previewOpacityRange)
         marginsEnabled = try values.decodeIfPresent(Bool.self, forKey: .marginsEnabled) ?? marginsEnabled
         margins = try values.decodeIfPresent(Margins.self, forKey: .margins) ?? margins
-        defaultGrid = try values.decodeIfPresent(GridSize.self, forKey: .defaultGrid) ?? defaultGrid
-        resetGridOnOpen = try values.decodeIfPresent(Bool.self, forKey: .resetGridOnOpen) ?? resetGridOnOpen
-        lastGrid = try values.decodeIfPresent(GridSize.self, forKey: .lastGrid) ?? lastGrid
-        regions = try values.decodeIfPresent([Region].self, forKey: .regions) ?? regions
+        grid = try values.decodeIfPresent(GridSize.self, forKey: .grid) ?? grid
+        fixedGrid = try values.decodeIfPresent(Bool.self, forKey: .fixedGrid) ?? fixedGrid
+        presets = try values.decodeIfPresent([Preset].self, forKey: .presets) ?? presets
         dropUnsafeShortcuts()
     }
 
     /// The settings file can be edited outside Divva, which skips the checks in the settings window.
     private mutating func dropUnsafeShortcuts() {
         if let combo = hotkey, !combo.isValid || !combo.canBeGlobal { hotkey = nil }
-        for index in regions.indices {
-            guard let combo = regions[index].combo else { continue }
-            if !combo.isValid { regions[index].combo = nil }
-            if !combo.canBeGlobal { regions[index].isGlobal = false }
+        for index in presets.indices {
+            guard let combo = presets[index].combo else { continue }
+            if !combo.isValid { presets[index].combo = nil }
+            if !combo.canBeGlobal { presets[index].isGlobal = false }
         }
     }
 
@@ -114,19 +116,18 @@ public struct Preferences: Codable, Equatable, Sendable {
         try values.encode(hotkey, forKey: .hotkey)
         try values.encode(showMenuBarIcon, forKey: .showMenuBarIcon)
         try values.encode(keepPanelOpen, forKey: .keepPanelOpen)
-        try values.encode(cycleScreens, forKey: .cycleScreens)
         try values.encode(showPreview, forKey: .showPreview)
+        try values.encode(previewOpacity, forKey: .previewOpacity)
         try values.encode(marginsEnabled, forKey: .marginsEnabled)
         try values.encode(margins, forKey: .margins)
-        try values.encode(defaultGrid, forKey: .defaultGrid)
-        try values.encode(resetGridOnOpen, forKey: .resetGridOnOpen)
-        try values.encode(lastGrid, forKey: .lastGrid)
-        try values.encode(regions, forKey: .regions)
+        try values.encode(grid, forKey: .grid)
+        try values.encode(fixedGrid, forKey: .fixedGrid)
+        try values.encode(presets, forKey: .presets)
     }
 
     enum CodingKeys: String, CodingKey {
-        case hotkey, showMenuBarIcon, keepPanelOpen, cycleScreens, showPreview, marginsEnabled
-        case margins, defaultGrid, resetGridOnOpen, lastGrid, regions
+        case hotkey, showMenuBarIcon, keepPanelOpen, showPreview, previewOpacity, marginsEnabled
+        case margins, grid, fixedGrid, presets
     }
 
     public var activeMargins: Margins { marginsEnabled ? margins : .none }
@@ -134,14 +135,14 @@ public struct Preferences: Codable, Equatable, Sendable {
     public func problem(withHotkey combo: KeyCombo) -> ShortcutProblem? {
         if combo.keyCode == KeyCombo.escapeKeyCode { return .reserved }
         if !combo.canBeGlobal { return .needsModifier }
-        return regions.first { $0.combo == combo }.map { .usedByRegion($0.name) }
+        return presets.first { $0.combo == combo }.map { .usedByPreset($0.name) }
     }
 
-    public func problem(with region: Region) -> ShortcutProblem? {
-        guard let combo = region.combo else { return nil }
+    public func problem(with preset: Preset) -> ShortcutProblem? {
+        guard let combo = preset.combo else { return nil }
         if combo.keyCode == KeyCombo.escapeKeyCode { return .reserved }
-        if region.isGlobal && !combo.canBeGlobal { return .needsModifier }
+        if preset.isGlobal && !combo.canBeGlobal { return .needsModifier }
         if combo == hotkey { return .usedByGridHotkey }
-        return regions.first { $0.id != region.id && $0.combo == combo }.map { .usedByRegion($0.name) }
+        return presets.first { $0.id != preset.id && $0.combo == combo }.map { .usedByPreset($0.name) }
     }
 }

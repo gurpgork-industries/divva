@@ -28,7 +28,7 @@ public struct GridSize: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        // Up to 20 because saved regions may use a subdivided grid.
+        // Up to 20 because saved presets may use a subdivided grid.
         let range = Self.range.lowerBound...(Self.range.upperBound * 2)
         rows = try values.decode(Int.self, forKey: .rows).clamped(to: range)
         columns = try values.decode(Int.self, forKey: .columns).clamped(to: range)

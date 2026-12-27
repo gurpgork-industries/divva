@@ -2,23 +2,18 @@ import CoreGraphics
 
 public struct Margins: Codable, Equatable, Sendable {
     public static let range: ClosedRange<Double> = 0...300
-    public static let none = Margins(left: 0, right: 0, top: 0, bottom: 0, horizontalGap: 0, verticalGap: 0)
+    public static let none = Margins(left: 0, right: 0, top: 0, bottom: 0)
 
     public var left: Double
     public var right: Double
     public var top: Double
     public var bottom: Double
-    public var horizontalGap: Double
-    public var verticalGap: Double
 
-    public init(left: Double = 10, right: Double = 10, top: Double = 10, bottom: Double = 10,
-                horizontalGap: Double = 10, verticalGap: Double = 10) {
+    public init(left: Double = 10, right: Double = 10, top: Double = 10, bottom: Double = 10) {
         self.left = left
         self.right = right
         self.top = top
         self.bottom = bottom
-        self.horizontalGap = horizontalGap
-        self.verticalGap = verticalGap
     }
 }
 
@@ -28,11 +23,9 @@ public enum Layout {
                              visibleFrame: CGRect, margins: Margins) -> CGRect {
         let selection = selection.clamped(to: grid)
         let x = span(from: selection.left, through: selection.right, count: grid.columns,
-                     length: visibleFrame.width, leading: margins.left, trailing: margins.right,
-                     gap: margins.horizontalGap)
+                     length: visibleFrame.width, leading: margins.left, trailing: margins.right)
         let y = span(from: selection.top, through: selection.bottom, count: grid.rows,
-                     length: visibleFrame.height, leading: margins.top, trailing: margins.bottom,
-                     gap: margins.verticalGap)
+                     length: visibleFrame.height, leading: margins.top, trailing: margins.bottom)
         // Round edges, not sizes, so neighbouring windows meet exactly.
         let left = (visibleFrame.minX + x.start).rounded()
         let right = (visibleFrame.minX + x.end).rounded()
@@ -42,15 +35,12 @@ public enum Layout {
     }
 
     private static func span(from first: Int, through last: Int, count: Int, length: CGFloat,
-                             leading: CGFloat, trailing: CGFloat, gap: CGFloat) -> (start: CGFloat, end: CGFloat) {
+                             leading: CGFloat, trailing: CGFloat) -> (start: CGFloat, end: CGFloat) {
         // Large margins on small displays would otherwise leave cells with no size.
         let leading = min(max(leading, 0), length / 4)
         let trailing = min(max(trailing, 0), length / 4)
-        let usable = length - leading - trailing
-        let gap = min(max(gap, 0), usable / CGFloat(2 * count))
-        let cell = (usable - gap * CGFloat(count - 1)) / CGFloat(count)
-        let step = cell + gap
-        return (leading + CGFloat(first) * step, leading + CGFloat(last) * step + cell)
+        let cell = (length - leading - trailing) / CGFloat(count)
+        return (leading + CGFloat(first) * cell, leading + CGFloat(last + 1) * cell)
     }
 }
 

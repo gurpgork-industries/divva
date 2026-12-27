@@ -10,15 +10,19 @@ struct ShortcutRecorder: View {
     @State private var monitor: Any?
 
     var body: some View {
-        HStack(spacing: 4) {
-            Button(monitor != nil ? "Type shortcut…" : combo?.label ?? "Record Shortcut") {
-                monitor == nil ? start() : stop()
-            }
-            .frame(minWidth: 130)
+        Button { monitor == nil ? start() : stop() } label: {
+            Text(monitor != nil ? "Type shortcut…" : combo?.label ?? "Record Shortcut")
+                .padding(.trailing, combo != nil && monitor == nil ? 18 : 0)
+        }
+        .overlay(alignment: .trailing) {
             if combo != nil, monitor == nil {
-                Button { onChange(nil) } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Clear shortcut")
+                Button { onChange(nil) } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .padding(.trailing, 6)
+                .help("Clear shortcut")
+                .accessibilityLabel("Clear shortcut")
             }
         }
         .onDisappear(perform: stop)
@@ -49,7 +53,7 @@ extension ShortcutProblem {
         case .needsModifier: "Global shortcuts need ⌘, ⌥ or ⌃, or a function key."
         case .reserved: "Esc is reserved for closing the grid."
         case .usedByGridHotkey: "This shortcut already opens the grid."
-        case .usedByRegion(let name): "This shortcut is already used by “\(name)”."
+        case .usedByPreset(let name): "This shortcut is already used by “\(name)”."
         }
     }
 }

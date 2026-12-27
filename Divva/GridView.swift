@@ -1,7 +1,7 @@
 import AppKit
 import DivvaCore
 
-/// The cell grid, used by both the panel and the saved region editor.
+/// The cell grid, used by both the panel and the saved preset editor.
 final class GridView: NSView {
     var grid: GridSize { didSet { if grid != oldValue { refresh() } } }
     /// Shown whenever no drag is in progress, instead of the hovered cell.

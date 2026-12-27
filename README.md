@@ -19,7 +19,9 @@ Divva is free and open source. It is inspired by Divvy by Mizage, and is not aff
 | ⇧⌘+ / ⇧⌘- | Add or remove a column |
 | ⌘, | Open settings |
 
-Save the regions you use most in **Settings > Regions**, each with its own shortcut.
+⌥ and the row and column shortcuts are off when **Settings > Grid > Use fixed grid size** is on.
+
+Save the areas you use most in **Settings > Presets**, each with its own shortcut. Tick **Global** to use one without opening the grid.
 
 Divva needs macOS 14 or later.
 

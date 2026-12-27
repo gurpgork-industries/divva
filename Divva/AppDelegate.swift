@@ -39,20 +39,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private struct HotKeySet: Equatable {
         var grid: KeyCombo?
-        var regions: [UUID: KeyCombo]
+        var presets: [UUID: KeyCombo]
 
         init(_ preferences: Preferences) {
             grid = preferences.hotkey
-            regions = preferences.regions.reduce(into: [:]) { result, region in
-                if region.isGlobal { result[region.id] = region.combo }
+            presets = preferences.presets.reduce(into: [:]) { result, preset in
+                if preset.isGlobal { result[preset.id] = preset.combo }
             }
         }
     }
 
     private func register(_ set: HotKeySet) {
         var actions: [KeyCombo: () -> Void] = [:]
-        for (id, combo) in set.regions {
-            actions[combo] = { [weak self] in self?.grid.applyRegion(id: id) }
+        for (id, combo) in set.presets {
+            actions[combo] = { [weak self] in self?.grid.applyPreset(id: id) }
         }
         if let combo = set.grid {
             actions[combo] = { [weak self] in self?.grid.toggle() }

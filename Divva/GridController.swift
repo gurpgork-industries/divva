@@ -13,15 +13,12 @@ final class GridController {
     private var panels: [GridPanel] = []
     private var monitors: [Any] = []
     private var target: WindowTarget?
-    private var baseGrid = Preferences().defaultGrid
     private var isSubdivided = false
     /// The last app that wasn't Divva, for when Divva's own settings are in front.
     private var lastApp: NSRunningApplication?
-    /// Lets a repeated shortcut continue to the next display.
-    private var lastApplied: (region: UUID, frame: CGRect)?
 
     private var preferences: Preferences { store.preferences }
-    private var grid: GridSize { isSubdivided ? baseGrid.subdivided : baseGrid }
+    private var grid: GridSize { isSubdivided ? preferences.grid.subdivided : preferences.grid }
 
     init(store: PreferencesStore) {
         self.store = store
@@ -40,7 +37,6 @@ final class GridController {
         guard panels.isEmpty, checkPermission() else { return }
         // Before any panel appears, so focus can't have moved.
         target = currentTarget()
-        baseGrid = preferences.resetGridOnOpen ? preferences.defaultGrid : preferences.lastGrid
         isSubdivided = false
 
         panels = NSScreen.screens.map(makePanel)
@@ -59,21 +55,15 @@ final class GridController {
         target = nil
     }
 
-    func applyRegion(id: UUID) {
-        guard let region = preferences.regions.first(where: { $0.id == id }), checkPermission() else { return }
+    func applyPreset(id: UUID) {
+        guard let preset = preferences.presets.first(where: { $0.id == id }), checkPermission() else { return }
         guard let target = target ?? currentTarget(), let current = target.frame else {
             return report("No window to resize")
         }
         let screens = NSScreen.screens
-        guard var index = ScreenGeometry.screenIndex(for: current, in: screens.map(\.frame)) else { return }
-        // Compare with where the window ended up, since apps may not honour the exact size.
-        if preferences.cycleScreens, let last = lastApplied, last.region == id, last.frame == current {
-            index = (index + 1) % screens.count
-        }
-        if move(target, to: region.selection, in: region.grid, on: screens[index]) {
-            lastApplied = target.frame.map { (id, $0) }
-            if !preferences.keepPanelOpen { hide() }
-        }
+        guard let index = ScreenGeometry.screenIndex(for: current, in: screens.map(\.frame)) else { return }
+        let moved = move(target, to: preset.selection, in: preset.grid, on: screens[index])
+        if moved && !preferences.keepPanelOpen { hide() }
     }
 
     // MARK: Panels
@@ -93,6 +83,7 @@ final class GridController {
 
     private func showPreview(_ selection: GridSelection?, on screen: NSScreen) {
         guard preferences.showPreview, !panels.isEmpty, let selection else { return preview.orderOut(nil) }
+        preview.fillOpacity = preferences.previewOpacity
         preview.setFrame(frame(for: selection, in: grid, on: screen), display: true)
         preview.orderFrontRegardless()
     }
@@ -106,8 +97,7 @@ final class GridController {
     }
 
     private func setGrid(_ size: GridSize) {
-        baseGrid = size
-        store.preferences.lastGrid = size
+        store.preferences.grid = size
         panels.forEach { $0.gridView.grid = grid }
     }
 
@@ -185,7 +175,7 @@ final class GridController {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if event.type == .flagsChanged {
             // The key code check ignores other modifiers being released while ⌥ is held.
-            if flags == .option, Self.optionKeyCodes.contains(event.keyCode) {
+            if !preferences.fixedGrid, flags == .option, Self.optionKeyCodes.contains(event.keyCode) {
                 isSubdivided.toggle()
                 panels.forEach { $0.gridView.grid = grid }
             }
@@ -198,8 +188,8 @@ final class GridController {
             if cancelled.isEmpty { hide() }
             return true
         }
-        if let region = preferences.regions.first(where: { $0.combo == combo }) {
-            applyRegion(id: region.id)
+        if let preset = preferences.presets.first(where: { $0.combo == combo }) {
+            applyPreset(id: preset.id)
             return true
         }
         if flags.subtracting(.shift) == .command {
@@ -218,6 +208,8 @@ final class GridController {
     }
 
     private func resizeGrid(by amount: Int, columns: Bool) {
-        setGrid(GridSize(rows: baseGrid.rows + (columns ? 0 : amount), columns: baseGrid.columns + (columns ? amount : 0)))
+        guard !preferences.fixedGrid else { return }
+        let size = preferences.grid
+        setGrid(GridSize(rows: size.rows + (columns ? 0 : amount), columns: size.columns + (columns ? amount : 0)))
     }
 }

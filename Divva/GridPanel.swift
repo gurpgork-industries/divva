@@ -104,6 +104,13 @@ final class GridPanel: NSPanel {
 
 /// Outlines where the window will land.
 final class PreviewWindow: NSWindow {
+    private let preview = PreviewView()
+
+    var fillOpacity: Double {
+        get { preview.fillOpacity }
+        set { preview.fillOpacity = newValue }
+    }
+
     init() {
         super.init(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
         level = .floating
@@ -113,14 +120,16 @@ final class PreviewWindow: NSWindow {
         ignoresMouseEvents = true
         isReleasedWhenClosed = false
         animationBehavior = .none
-        contentView = PreviewView()
+        contentView = preview
     }
 }
 
 private final class PreviewView: NSView {
+    var fillOpacity = Preferences().previewOpacity { didSet { if fillOpacity != oldValue { needsDisplay = true } } }
+
     override func draw(_ dirtyRect: NSRect) {
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 10, yRadius: 10)
-        NSColor.controlAccentColor.withAlphaComponent(0.25).setFill()
+        NSColor.controlAccentColor.withAlphaComponent(fillOpacity).setFill()
         path.fill()
         NSColor.controlAccentColor.setStroke()
         path.lineWidth = 3

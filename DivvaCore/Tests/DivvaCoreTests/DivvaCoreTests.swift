@@ -48,12 +48,12 @@ private func select(_ top: Int, _ left: Int, _ bottom: Int, _ right: Int) -> Gri
         #expect(frame == screen)
     }
 
-    @Test func marginsApplyAtEdgesAndBetweenWindows() {
+    @Test func marginsApplyOnlyAtScreenEdges() {
         let grid = GridSize(rows: 1, columns: 2)
         let left = Layout.frame(for: select(0, 0, 0, 0), in: grid, visibleFrame: screen, margins: Margins())
         let right = Layout.frame(for: select(0, 1, 0, 1), in: grid, visibleFrame: screen, margins: Margins())
         #expect(left.minX == 10 && right.maxX == 1190)
-        #expect(right.minX - left.maxX == 10)
+        #expect(right.minX == left.maxX)
         #expect(left.minY == 90 && left.maxY == 870)
     }
 
@@ -69,7 +69,7 @@ private func select(_ top: Int, _ left: Int, _ bottom: Int, _ right: Int) -> Gri
     }
 
     @Test func hugeMarginsStillLeaveUsableWindows() {
-        let huge = Margins(left: 300, right: 300, top: 300, bottom: 300, horizontalGap: 300, verticalGap: 300)
+        let huge = Margins(left: 300, right: 300, top: 300, bottom: 300)
         let small = CGRect(x: 0, y: 0, width: 800, height: 600)
         let frame = Layout.frame(for: select(4, 4, 4, 4), in: GridSize(rows: 10, columns: 10),
                                  visibleFrame: small, margins: huge)
@@ -105,15 +105,15 @@ private func select(_ top: Int, _ left: Int, _ bottom: Int, _ right: Int) -> Gri
 }
 
 @Suite struct PreferencesTests {
-    private func region(_ combo: KeyCombo?, global: Bool = false) -> Region {
-        Region(name: "Left", combo: combo, isGlobal: global,
+    private func preset(_ combo: KeyCombo?, global: Bool = false) -> Preset {
+        Preset(name: "Left", combo: combo, isGlobal: global,
                grid: GridSize(rows: 1, columns: 2), selection: select(0, 0, 0, 0))
     }
 
     @Test func roundTripsIncludingClearedHotkey() throws {
         var preferences = Preferences()
         preferences.hotkey = nil
-        preferences.regions = [region(KeyCombo(keyCode: 0, modifiers: []))]
+        preferences.presets = [preset(KeyCombo(keyCode: 0, modifiers: []))]
         let decoded = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(preferences))
         #expect(decoded == preferences)
     }
@@ -127,14 +127,19 @@ private func select(_ top: Int, _ left: Int, _ bottom: Int, _ right: Int) -> Gri
     @Test func repairsUnsafeSavedShortcuts() throws {
         var preferences = Preferences()
         preferences.hotkey = KeyCombo(keyCode: 0, modifiers: [])
-        preferences.regions = [
-            region(KeyCombo(keyCode: 0, modifiers: [.shift]), global: true),
-            region(KeyCombo(keyCode: 70_000, modifiers: [.command]), global: true),
+        preferences.presets = [
+            preset(KeyCombo(keyCode: 0, modifiers: [.shift]), global: true),
+            preset(KeyCombo(keyCode: 70_000, modifiers: [.command]), global: true),
         ]
         let decoded = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(preferences))
         #expect(decoded.hotkey == nil)
-        #expect(decoded.regions[0].combo != nil && !decoded.regions[0].isGlobal)
-        #expect(decoded.regions[1].combo == nil)
+        #expect(decoded.presets[0].combo != nil && !decoded.presets[0].isGlobal)
+        #expect(decoded.presets[1].combo == nil)
+    }
+
+    @Test func previewOpacityStaysVisible() throws {
+        let decoded = try JSONDecoder().decode(Preferences.self, from: Data(#"{"previewOpacity":0}"#.utf8))
+        #expect(decoded.previewOpacity == Preferences.previewOpacityRange.lowerBound)
     }
 
     @Test func reordersReversedSelection() throws {
@@ -145,16 +150,16 @@ private func select(_ top: Int, _ left: Int, _ bottom: Int, _ right: Int) -> Gri
     @Test func reportsShortcutProblems() {
         var preferences = Preferences()
         let plain = KeyCombo(keyCode: 0, modifiers: [.shift])
-        #expect(preferences.problem(with: region(plain)) == nil)
-        #expect(preferences.problem(with: region(plain, global: true)) == .needsModifier)
-        #expect(preferences.problem(with: region(preferences.hotkey)) == .usedByGridHotkey)
-        #expect(preferences.problem(with: region(KeyCombo(keyCode: 53, modifiers: []))) == .reserved)
+        #expect(preferences.problem(with: preset(plain)) == nil)
+        #expect(preferences.problem(with: preset(plain, global: true)) == .needsModifier)
+        #expect(preferences.problem(with: preset(preferences.hotkey)) == .usedByGridHotkey)
+        #expect(preferences.problem(with: preset(KeyCombo(keyCode: 53, modifiers: []))) == .reserved)
 
-        let saved = region(KeyCombo(keyCode: 0, modifiers: [.command]))
-        preferences.regions = [saved]
+        let saved = preset(KeyCombo(keyCode: 0, modifiers: [.command]))
+        preferences.presets = [saved]
         #expect(preferences.problem(with: saved) == nil)
-        #expect(preferences.problem(with: region(saved.combo)) == .usedByRegion("Left"))
-        #expect(preferences.problem(withHotkey: saved.combo!) == .usedByRegion("Left"))
+        #expect(preferences.problem(with: preset(saved.combo)) == .usedByPreset("Left"))
+        #expect(preferences.problem(withHotkey: saved.combo!) == .usedByPreset("Left"))
         #expect(KeyCombo(keyCode: 122, modifiers: []).canBeGlobal)
     }
 }
