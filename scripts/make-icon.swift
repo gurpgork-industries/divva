@@ -19,7 +19,7 @@ func draw(_ pixels: Int) throws -> Data {
             let cell = NSRect(x: (222 + CGFloat(column) * 150) * unit, y: (222 + CGFloat(row) * 150) * unit,
                               width: 130 * unit, height: 130 * unit)
             let highlighted = column >= 1 && row >= 1 && column <= 2
-            (highlighted ? NSColor(red: 1, green: 0.62, blue: 0.26, alpha: 1) : NSColor(white: 1, alpha: 0.2)).setFill()
+            (highlighted ? NSColor(red: 0.29, green: 0.64, blue: 1, alpha: 1) : NSColor(white: 1, alpha: 0.2)).setFill()
             NSBezierPath(roundedRect: cell, xRadius: 26 * unit, yRadius: 26 * unit).fill()
         }
     }
