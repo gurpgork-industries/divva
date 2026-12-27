@@ -5,3 +5,5 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 Config/Local.xcconfig
+*.p12
+*.p8

@@ -43,7 +43,8 @@ workflow builds, signs and notarizes that version, then tags and publishes it. M
 
 Running the workflow by hand on `main` saves a signed test build as a workflow artifact instead of publishing it.
 
-Both need these secrets in the repository's `release` environment:
+Both need these secrets in the repository's `release` environment. `scripts/set-release-secrets.sh certificate.p12 AuthKey_ID.p8`
+checks and stores them all:
 
 | Secret | Value |
 |---|---|
