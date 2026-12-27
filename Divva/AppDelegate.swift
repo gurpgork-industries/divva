@@ -69,12 +69,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "square.grid.3x3.topleft.filled", accessibilityDescription: "Divva")
-        let menu = NSMenu()
-        menu.addItem(makeItem("Show Grid", #selector(showGrid)))
-        menu.addItem(makeItem("Settings…", #selector(showSettings), key: ","))
-        menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit Divva", action: #selector(NSApplication.terminate), keyEquivalent: "q"))
-        item.menu = menu
+        item.button?.target = self
+        item.button?.action = #selector(toggleGrid)
+        // On mouse up, the grid's own outside-click handling could close it first and this would reopen it.
+        item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         statusItem = item
     }
 
@@ -84,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return item
     }
 
-    @objc private func showGrid() { grid.show() }
+    @objc private func toggleGrid() { grid.toggle() }
     @objc private func showSettings() { settings.show() }
 
     /// Never visible for a menu bar app, but without it ⌘C, ⌘V, ⌘W and ⌘Q do nothing in settings.
