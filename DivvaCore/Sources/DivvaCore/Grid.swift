@@ -63,6 +63,15 @@ public struct GridSelection: Codable, Equatable, Sendable {
         right = max(a.column, b.column)
     }
 
+    /// Goes through `init(_:_:)`, because saved edges in the wrong order would crash `contains`.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            GridCell(row: try values.decode(Int.self, forKey: .top), column: try values.decode(Int.self, forKey: .left)),
+            GridCell(row: try values.decode(Int.self, forKey: .bottom), column: try values.decode(Int.self, forKey: .right))
+        )
+    }
+
     public func contains(row: Int, column: Int) -> Bool {
         (top...bottom).contains(row) && (left...right).contains(column)
     }

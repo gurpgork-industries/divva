@@ -124,6 +124,24 @@ private func select(_ top: Int, _ left: Int, _ bottom: Int, _ right: Int) -> Gri
         #expect(decoded.hotkey == Preferences().hotkey)
     }
 
+    @Test func repairsUnsafeSavedShortcuts() throws {
+        var preferences = Preferences()
+        preferences.hotkey = KeyCombo(keyCode: 0, modifiers: [])
+        preferences.regions = [
+            region(KeyCombo(keyCode: 0, modifiers: [.shift]), global: true),
+            region(KeyCombo(keyCode: 70_000, modifiers: [.command]), global: true),
+        ]
+        let decoded = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(preferences))
+        #expect(decoded.hotkey == nil)
+        #expect(decoded.regions[0].combo != nil && !decoded.regions[0].isGlobal)
+        #expect(decoded.regions[1].combo == nil)
+    }
+
+    @Test func reordersReversedSelection() throws {
+        let json = Data(#"{"top":5,"left":4,"bottom":1,"right":2}"#.utf8)
+        #expect(try JSONDecoder().decode(GridSelection.self, from: json) == select(1, 2, 5, 4))
+    }
+
     @Test func reportsShortcutProblems() {
         var preferences = Preferences()
         let plain = KeyCombo(keyCode: 0, modifiers: [.shift])

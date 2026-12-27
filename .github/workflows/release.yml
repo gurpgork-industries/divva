@@ -67,9 +67,10 @@ jobs:
           security create-keychain -p "$password" "$keychain"
           security set-keychain-settings -lut 3600 "$keychain"
           security unlock-keychain -p "$password" "$keychain"
-          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-          security import "$RUNNER_TEMP/certificate.p12" -P "$CERTIFICATE_PASSWORD" -k "$keychain" -T /usr/bin/codesign
-          rm "$RUNNER_TEMP/certificate.p12"
+          certificate="$RUNNER_TEMP/certificate.p12"
+          trap 'rm -f "$certificate"' EXIT
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$certificate"
+          security import "$certificate" -P "$CERTIFICATE_PASSWORD" -k "$keychain" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" login.keychain-db
 
@@ -84,6 +85,14 @@ jobs:
           mkdir -p dist
           ditto build/Divva.xcarchive/Products/Applications/Divva.app dist/Divva.app
           codesign --verify --strict --verbose=2 dist/Divva.app
+
+      - name: Check what will ship
+        run: |
+          signature=$(codesign -dvv dist/Divva.app 2>&1)
+          grep -q "^Authority=Developer ID Application:" <<< "$signature" || { echo "::error::Not signed with a Developer ID"; exit 1; }
+          grep -Eq "flags=.*runtime" <<< "$signature" || { echo "::error::The hardened runtime is off"; exit 1; }
+          entitlements=$(codesign -d --entitlements - dist/Divva.app 2> /dev/null)
+          [[ -z "$entitlements" ]] || { echo "::error::Unexpected entitlements: $entitlements"; exit 1; }
 
       - name: Notarize
         env:

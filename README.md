@@ -21,7 +21,12 @@ Divva is free and open source. It is inspired by Divvy by Mizage, and is not aff
 
 Save the regions you use most in **Settings > Regions**, each with its own shortcut.
 
-Divva needs macOS 14 or later. It makes no network connections.
+Divva needs macOS 14 or later.
+
+## Privacy
+
+Divva makes no network connections and stores only its own settings. It uses the Accessibility permission to find the
+current window, read its position, size and full screen state, and move it. It never reads window contents or records what you type.
 
 ## Build
 

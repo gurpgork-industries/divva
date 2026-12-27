@@ -26,6 +26,9 @@ public struct KeyCombo: Codable, Hashable, Sendable {
         self.modifiers = modifiers
     }
 
+    /// Real key codes fit in 16 bits.
+    var isValid: Bool { keyCode <= UInt32(UInt16.max) }
+
     /// Shift alone is not enough, because the shortcut would swallow ordinary typing everywhere.
     public var canBeGlobal: Bool {
         !modifiers.isDisjoint(with: [.command, .option, .control]) || Self.functionKeyCodes.contains(keyCode)
@@ -92,6 +95,17 @@ public struct Preferences: Codable, Equatable, Sendable {
         resetGridOnOpen = try values.decodeIfPresent(Bool.self, forKey: .resetGridOnOpen) ?? resetGridOnOpen
         lastGrid = try values.decodeIfPresent(GridSize.self, forKey: .lastGrid) ?? lastGrid
         regions = try values.decodeIfPresent([Region].self, forKey: .regions) ?? regions
+        dropUnsafeShortcuts()
+    }
+
+    /// The settings file can be edited outside Divva, which skips the checks in the settings window.
+    private mutating func dropUnsafeShortcuts() {
+        if let combo = hotkey, !combo.isValid || !combo.canBeGlobal { hotkey = nil }
+        for index in regions.indices {
+            guard let combo = regions[index].combo else { continue }
+            if !combo.isValid { regions[index].combo = nil }
+            if !combo.canBeGlobal { regions[index].isGlobal = false }
+        }
     }
 
     public func encode(to encoder: Encoder) throws {

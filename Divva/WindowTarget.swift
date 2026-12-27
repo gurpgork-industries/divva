@@ -60,6 +60,7 @@ struct WindowTarget {
 
         // Chrome and Electron animate or ignore resizes while this flag is on, so switch it off briefly.
         let application = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(application, 1)
         let enhanced = "AXEnhancedUserInterface"
         let wasEnhanced = application.value(enhanced) as? Bool == true
         if wasEnhanced { AXUIElementSetAttributeValue(application, enhanced as CFString, kCFBooleanFalse) }
