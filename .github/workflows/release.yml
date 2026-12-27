@@ -1,34 +1,59 @@
 name: Release
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
 
 jobs:
-  release:
-    runs-on: xcode-27
-    environment: release
-    timeout-minutes: 60
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
-      TAG: ${{ github.ref_name }}
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Choose the version
+      - name: Check for an unreleased version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tags must look like v1.2.3"; exit 1; }
-            version="${TAG#v}"
-          else
-            version=$(awk '$1 == "MARKETING_VERSION" { print $3 }' Config/Divva.xcconfig)
+          version=$(awk '$1 == "MARKETING_VERSION" { print $3 }' Config/Divva.xcconfig)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::MARKETING_VERSION must look like 1.2.3"; exit 1; }
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq '.[].ref')
+          publish=false
+          if [[ "$GITHUB_EVENT_NAME" == push ]] && ! grep -Fqx "refs/tags/v$version" <<< "$tags"; then
+            publish=true
           fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Version $version, publish: $publish"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: check
+    if: needs.check.outputs.publish == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    environment: release
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - run: swift test --package-path DivvaCore
 
@@ -81,7 +106,7 @@ jobs:
           (cd dist && shasum -a 256 "Divva-$VERSION.zip" > "Divva-$VERSION.zip.sha256")
 
       - name: Save the test build
-        if: github.ref_type != 'tag'
+        if: needs.check.outputs.publish != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Divva-test-build
@@ -90,11 +115,11 @@ jobs:
           retention-days: 7
 
       - name: Publish
-        if: github.ref_type == 'tag'
+        if: needs.check.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" "dist/Divva-$VERSION.zip" "dist/Divva-$VERSION.zip.sha256" --verify-tag --generate-notes
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" "dist/Divva-$VERSION.zip" "dist/Divva-$VERSION.zip.sha256" --target "$GITHUB_SHA" --generate-notes
 
       - name: Remove the signing keychain
         if: always()

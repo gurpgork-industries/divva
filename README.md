@@ -38,8 +38,10 @@ Run the tests with `swift test --package-path DivvaCore`.
 
 ## Release
 
-Pushing a tag such as `v1.0.0` builds, signs, notarizes and publishes a GitHub release.
-Running the Release workflow by hand on `main` does the same, but saves the app as a workflow artifact instead of publishing it.
+To release, raise `MARKETING_VERSION` in `Config/Divva.xcconfig` as part of a pull request. When it is merged, the Release
+workflow builds, signs and notarizes that version, then tags and publishes it. Merges that don't change the version publish nothing.
+
+Running the workflow by hand on `main` saves a signed test build as a workflow artifact instead of publishing it.
 
 Both need these secrets in the repository's `release` environment:
 
