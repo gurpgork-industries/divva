@@ -1,0 +1,4 @@
+// Copy to Local.xcconfig, which git ignores, and fill in your team.
+// Without it Divva is signed ad hoc, and macOS forgets its Accessibility permission on every rebuild.
+CODE_SIGN_IDENTITY = Apple Development
+DEVELOPMENT_TEAM = YOURTEAMID

@@ -5,3 +5,7 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 Config/Local.xcconfig
+*.p12
+*.p8
+.agents/
+docs/acceptance-checklist.md

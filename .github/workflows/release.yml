@@ -1,0 +1,135 @@
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check for an unreleased version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(awk '$1 == "MARKETING_VERSION" { print $3 }' Config/Divva.xcconfig)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::MARKETING_VERSION must look like 1.2.3"; exit 1; }
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$version" --jq '.[].ref')
+          publish=false
+          if [[ "$GITHUB_EVENT_NAME" == push ]] && ! grep -Fqx "refs/tags/v$version" <<< "$tags"; then
+            publish=true
+          fi
+          echo "Version $version, publish: $publish"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: check
+    if: needs.check.outputs.publish == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    environment: release
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: swift test --package-path DivvaCore
+
+      - name: Import the Developer ID certificate
+        env:
+          CERTIFICATE: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          certificate="$RUNNER_TEMP/certificate.p12"
+          trap 'rm -f "$certificate"' EXIT
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$certificate"
+          security import "$certificate" -P "$CERTIFICATE_PASSWORD" -k "$keychain" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+
+      - name: Build
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          xcodebuild archive -project Divva.xcodeproj -scheme Divva -archivePath build/Divva.xcarchive \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGN_IDENTITY="Developer ID Application" DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO OTHER_CODE_SIGN_FLAGS=--timestamp
+          mkdir -p dist
+          ditto build/Divva.xcarchive/Products/Applications/Divva.app dist/Divva.app
+          codesign --verify --strict --verbose=2 dist/Divva.app
+
+      - name: Check what will ship
+        run: |
+          signature=$(codesign -dvv dist/Divva.app 2>&1)
+          grep -q "^Authority=Developer ID Application:" <<< "$signature" || { echo "::error::Not signed with a Developer ID"; exit 1; }
+          grep -Eq "flags=.*runtime" <<< "$signature" || { echo "::error::The hardened runtime is off"; exit 1; }
+          entitlements=$(codesign -d --entitlements - dist/Divva.app 2> /dev/null)
+          [[ -z "$entitlements" ]] || { echo "::error::Unexpected entitlements: $entitlements"; exit 1; }
+
+      - name: Notarize
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          key="$RUNNER_TEMP/notary.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$NOTARY_KEY" > "$key"
+          ditto -c -k --keepParent dist/Divva.app "$RUNNER_TEMP/upload.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/upload.zip" --wait --timeout 30m \
+            --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
+          xcrun stapler staple dist/Divva.app
+          spctl --assess --type execute --verbose dist/Divva.app
+
+      - name: Package
+        run: |
+          ditto -c -k --keepParent dist/Divva.app "dist/Divva-$VERSION.zip"
+          (cd dist && shasum -a 256 "Divva-$VERSION.zip" > "Divva-$VERSION.zip.sha256")
+
+      - name: Save the test build
+        if: needs.check.outputs.publish != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Divva-test-build
+          path: dist/Divva-*.zip*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish
+        if: needs.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" "dist/Divva-$VERSION.zip" "dist/Divva-$VERSION.zip.sha256" --target "$GITHUB_SHA" --generate-notes
+
+      - name: Remove the signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
