@@ -68,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "square.grid.3x3.topleft.filled", accessibilityDescription: "Divva")
+        item.button?.image = MenuBarIcon.make()
         item.button?.target = self
         item.button?.action = #selector(toggleGrid)
         // On mouse up, the grid's own outside-click handling could close it first and this would reopen it.
