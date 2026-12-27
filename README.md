@@ -8,7 +8,7 @@ Divva is free and open source. It is inspired by Divvy by Mizage, and is not aff
 ## Use
 
 1. Open Divva and allow it under **System Settings > Privacy & Security > Accessibility**. macOS requires this for any app that moves other apps' windows.
-2. Press **⌘⇧Space** and drag across the grid.
+2. Press **⌘⇧Space**, or click the menu bar icon, and drag across the grid.
 
 | While the grid is open | |
 |---|---|
@@ -22,6 +22,8 @@ Divva is free and open source. It is inspired by Divvy by Mizage, and is not aff
 ⌥ and the row and column shortcuts are off when **Settings > Grid > Use fixed grid size** is on.
 
 Save the areas you use most in **Settings > Presets**, each with its own shortcut. Tick **Global** to use one without opening the grid.
+
+To quit, use **Settings > General > Quit Divva**.
 
 Divva needs macOS 14 or later.
 

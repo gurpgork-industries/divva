@@ -4,9 +4,11 @@ import SwiftUI
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private static let gridTab = 1
     private let overlay: GridOverlayWindow
+    private let hotKeys: HotKeyCenter
 
     init(store: PreferencesStore, hotKeys: HotKeyCenter) {
         overlay = GridOverlayWindow(store: store)
+        self.hotKeys = hotKeys
         // Toolbar tabs rather than SwiftUI's TabView, which draws a border around the form's own cards.
         let tabs = SettingsTabs()
         tabs.tabStyle = .toolbar
@@ -42,7 +44,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowDidChangeScreen(_ notification: Notification) { updateOverlay() }
-    func windowWillClose(_ notification: Notification) { overlay.orderOut(nil) }
+    func windowWillClose(_ notification: Notification) {
+        hotKeys.cancelRecording.send()
+        overlay.orderOut(nil)
+    }
 
     @objc private func updateOverlay() {
         guard let window, window.isVisible, NSApp.isActive,

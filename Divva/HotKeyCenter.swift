@@ -10,6 +10,9 @@ final class HotKeyCenter: ObservableObject {
     /// Shortcuts macOS refused, usually because another app holds them.
     @Published private(set) var rejected: Set<KeyCombo> = []
 
+    /// Sent when settings closes, because SwiftUI views in a closed window get no `onDisappear`.
+    let cancelRecording = PassthroughSubject<Void, Never>()
+
     private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Divva", category: "hotkeys")
     private var actions: [KeyCombo: () -> Void] = [:]
     private var handlers: [UInt32: () -> Void] = [:]

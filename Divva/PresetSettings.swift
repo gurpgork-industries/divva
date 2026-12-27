@@ -17,7 +17,8 @@ struct PresetSettings: View {
                 TableColumn("Shortcut") { shortcut(for: $0) }.width(130)
                 TableColumn("Global") { preset in
                     Toggle("Global", isOn: isGlobal(preset)).labelsHidden().toggleStyle(.checkbox)
-                        .help("Works in any app, without opening the grid")
+                        .disabled(preset.combo == nil)
+                        .help(preset.combo == nil ? "Record a shortcut first" : "Works in any app, without opening the grid")
                 }
                 .width(50)
             }
@@ -67,7 +68,7 @@ struct PresetSettings: View {
 
     /// Refuses shortcuts that can't be global, such as a single letter, and says why.
     private func isGlobal(_ preset: Preset) -> Binding<Bool> {
-        Binding(get: { preset.isGlobal }, set: { isOn in
+        Binding(get: { preset.isGlobal && preset.combo != nil }, set: { isOn in
             var changed = preset
             changed.isGlobal = isOn
             globalProblem = store.preferences.problem(with: changed)
@@ -102,12 +103,22 @@ private struct PresetEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     private var problem: ShortcutProblem? { store.preferences.problem(with: preset) }
+    private var wasGlobal: Bool { store.preferences.presets.first { $0.id == preset.id }?.isGlobal == true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             TextField("Name", text: $preset.name)
-            ShortcutRecorder(combo: preset.combo, hotKeys: hotKeys) { preset.combo = $0 }
-            if let problem { Text(problem.message).font(.callout).foregroundStyle(.red) }
+            ShortcutRecorder(combo: preset.combo, hotKeys: hotKeys) { combo in
+                preset.combo = combo
+                preset.isGlobal = wasGlobal && combo?.canBeGlobal == true
+            }
+            if let problem {
+                Text(problem.message).font(.callout).foregroundStyle(.red)
+            } else if wasGlobal, !preset.isGlobal {
+                Text(preset.combo == nil ? "Saving turns off Global, because there is no shortcut."
+                     : "Saving turns off Global, which needs ⌘, ⌥ or ⌃, or a function key.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Stepper("Rows: \(preset.grid.rows)", value: rows, in: limits(preset.grid.rows)).controlSize(.small)
                 Spacer()

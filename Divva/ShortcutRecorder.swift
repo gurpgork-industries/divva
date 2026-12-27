@@ -26,6 +26,7 @@ struct ShortcutRecorder: View {
             }
         }
         .onDisappear(perform: stop)
+        .onReceive(hotKeys.cancelRecording, perform: stop)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }
     }
 
